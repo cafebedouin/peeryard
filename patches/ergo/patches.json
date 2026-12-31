@@ -1,6 +1,6 @@
 {
   "repo": "ergoplatform/ergo",
-  "base": "v6.0.8",
+  "base": "v6.0.9",
   "stack_statuses": [
     "proposed",
     "under-review",
@@ -14,7 +14,7 @@
       "origin": "ours",
       "upstream_pr": 2573,
       "upstream_head": "09f4a6b845",
-      "status": "proposed",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-24",
       "fixes": "a transaction announced before its unconfirmed parent is declined by the receiving peer; after a rollback, a chain of wallet payments returns to the pool and the rebroadcast checks each announced window of 3 only against the state and itself, so a chained set reaches the next miner as a random walk. Since v6.0.8 (#2641 clears the declined table every block) it gets there in about 130-190 s, often after a test deadline; with the ancestors announced together it takes one round (26-112 s)",
       "needed_by": [
@@ -27,9 +27,10 @@
         "2026-10-15: v6.0.8 carries #2641, which clears the receiving side's declined table on every applied block (was a 20-minute TTL): the window after a declined child shrinks to one block; reorg-mempool on plain v6.0.8 to be re-measured to see whether the scenario still needs this patch",
         "2026-10-16: PR head moved (review round; see the PR thread); patch equals its production diff",
         "2026-10-17: PR head moved (round 5: ancestors only, data inputs followed; head 7ff544825); patch re-exported, equals its production diff from the merge base with v6.0.9",
-        "2026-11-02: PR rebased onto v6.0.11 (head 09f4a6b845); its MempoolAuditor.scala changed lines equal this patch, so no re-export"
+        "2026-11-02: PR rebased onto v6.0.11 (head 09f4a6b845); its MempoolAuditor.scala changed lines equal this patch, so no re-export",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> COLLIDES (this export reverse-applies at the PR's merge commit; later changes in v6.0.9 touch the same lines)"
       ],
-      "remove_when": "the first release that carries #2573 (open on v6.0.11); earlier if reorg-mempool passes on the plain release without it (v6.0.8 carries #2641, which shrank the window this patch closes)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "004",
@@ -38,7 +39,7 @@
       "origin": "ours",
       "upstream_pr": 2596,
       "fixes": "a pruned digest node bootstrapped from a NiPoPoW proof latches its full-block floor inside the proof's sparse prefix and never applies a full block (issue #2595)",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "needed_by": [
         "rig nipopow-bootstrap (pruned digest variant, to be added)"
       ],
@@ -49,10 +50,11 @@
         "2026-10-14: the v6.0.7-closed PR was reopened by jozanek and retargeted to v6.0.9; head rebased onto v6.0.9 (production lines unchanged); patch re-exported 2026-10-15 for base v6.0.8",
         "2026-10-16: PR head moved (review round; see the PR thread); patch equals its production diff",
         "2026-10-17: PR head moved (round 5: reworded commit, INFO lines; head 8e408e4f7); patch re-exported (production diff and PopowProcessorSpecification, as before)",
-        "2026-11-02: #2596 merged into `v6.0.9` on 2026-10-17; no release carries it yet (newest release v6.0.8), so it stays in the stack"
+        "2026-11-02: #2596 merged into `v6.0.9` on 2026-10-17; no release carries it yet (newest release v6.0.8), so it stays in the stack",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> COLLIDES (this export reverse-applies at the PR's merge commit; later changes in v6.0.9 touch the same lines)"
       ],
       "upstream_head": "8e408e4f7f",
-      "remove_when": "the v6.0.9 release (#2596 is merged into the v6.0.9 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "005",
@@ -61,7 +63,7 @@
       "origin": "ours",
       "upstream_pr": 2581,
       "upstream_head": "5bfba5afe8",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-24",
       "fixes": "a NiPoPoW + UTXO-snapshot node stops downloading blocks when more headers arrive before the snapshot than one scan covers: the near-tip scan starts 100 below the best full block, inside the proof's sparse prefix",
       "needed_by": [
@@ -74,9 +76,10 @@
         "2026-10-14: the v6.0.7-closed PR was reopened by jozanek and retargeted to v6.0.9; head rebased onto v6.0.9 (production lines unchanged); patch re-exported 2026-10-15 for base v6.0.8",
         "2026-11-02: #2581 merged into `v6.0.9` on 2026-10-17; no release carries it yet (newest release v6.0.8), so it stays in the stack",
         "2026-11-02: re-exported from the merged #2581 (its comment also names the bsTooOld penalty; the code line is unchanged)",
-        "2026-11-02: re-exported stack (v6.0.8 + 002..011, jar appVersion 6.0.8-1-2004fa30): nipopow-bootstrap PASS (state SAME@271, proof processed), bootstrap-modes PASS"
+        "2026-11-02: re-exported stack (v6.0.8 + 002..011, jar appVersion 6.0.8-1-2004fa30): nipopow-bootstrap PASS (state SAME@271, proof processed), bootstrap-modes PASS",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> COLLIDES (this export reverse-applies at the PR's merge commit; later changes in v6.0.9 touch the same lines)"
       ],
-      "remove_when": "the v6.0.9 release (#2581 is merged into the v6.0.9 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "006",
@@ -85,7 +88,7 @@
       "origin": "ours",
       "upstream_pr": 2580,
       "upstream_head": "d0b1d4761f",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-26",
       "fixes": "a valid header validated while its parent's indexes are unwritten (HistoryStorage.insert writes objects first) is rejected as invalid, its sender penalized, and it is not requested again (seen at 2 CPUs: a follower stuck at height 2)",
       "needed_by": [
@@ -97,9 +100,10 @@
         "2026-09-26: third commit (guard test for the age check) pushed",
         "2026-10-14: the v6.0.7-closed PR was reopened by jozanek and retargeted to v6.0.9; head rebased onto v6.0.9 (production lines unchanged); patch re-exported 2026-10-15 for base v6.0.8",
         "2026-10-16: PR head moved (review round; see the PR thread); patch equals its production diff",
-        "2026-11-02: #2580 merged into `v6.0.10` on 2026-10-23; no release carries it yet (newest release v6.0.8), so it stays in the stack"
+        "2026-11-02: #2580 merged into `v6.0.10` on 2026-10-23; no release carries it yet (newest release v6.0.8), so it stays in the stack",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> CONTAINED"
       ],
-      "remove_when": "the v6.0.10 release (#2580 is merged into the v6.0.10 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "007",
@@ -108,7 +112,7 @@
       "origin": "ours",
       "upstream_pr": 2585,
       "upstream_head": "a3f1e564c8",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-26",
       "fixes": "a UTXO node downloads, through announcements, the ADProofs it regenerates itself (93% of ADProofs + transaction bytes on mainnet over 30 blocks)",
       "needed_by": [],
@@ -118,9 +122,10 @@
         "2026-10-14: the v6.0.7-closed PR was reopened by jozanek and retargeted to v6.0.9; head rebased onto v6.0.9 (production lines unchanged); patch re-exported 2026-10-15 for base v6.0.8",
         "2026-10-16: PR head moved (review round; see the PR thread); patch equals its production diff",
         "2026-10-17: PR rebased onto v6.0.9 at the reviewer's request (head a3f1e564c, tree equal to the merge variant); patch re-exported, equals its production diff",
-        "2026-11-02: #2585 merged into `v6.0.9` on 2026-10-18; no release carries it yet (newest release v6.0.8), so it stays in the stack"
+        "2026-11-02: #2585 merged into `v6.0.9` on 2026-10-18; no release carries it yet (newest release v6.0.8), so it stays in the stack",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> CONTAINED"
       ],
-      "remove_when": "the v6.0.9 release (#2585 is merged into the v6.0.9 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "008",
@@ -129,7 +134,7 @@
       "origin": "ours",
       "upstream_pr": 2592,
       "upstream_head": "5aa2824495",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-26",
       "fixes": "a reply for a modifier the node already applied is judged invalid and the answering peer penalized (seen on weak-blocks: 5 of 12 Matrix devnet runs)",
       "needed_by": [],
@@ -140,9 +145,10 @@
         "2026-10-15: on v6.0.8 the old export collided with #2711 (a new version-mismatch branch in validateAndSetStatus); the duplicate case is matched first, as on the rebased PR head. jozanek review 2026-10-15 asks for a comment sentence and an info log: re-export if the PR changes",
         "2026-10-16: PR head moved (review round; see the PR thread); patch equals its production diff",
         "2026-10-17: PR head moved (round 5: header cite, wording; head 5aa282449); patch re-exported, equals its production diff",
-        "2026-11-02: #2592 merged into `v6.0.9` on 2026-10-17; no release carries it yet (newest release v6.0.8), so it stays in the stack"
+        "2026-11-02: #2592 merged into `v6.0.9` on 2026-10-17; no release carries it yet (newest release v6.0.8), so it stays in the stack",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> CONTAINED"
       ],
-      "remove_when": "the v6.0.9 release (#2592 is merged into the v6.0.9 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "009",
@@ -151,7 +157,7 @@
       "origin": "ours",
       "upstream_pr": 2593,
       "upstream_head": "850f71ca5b",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-09-26",
       "fixes": "the modifiers cache logs a second copy of a stored modifier as permanently invalid (WARN + stack trace); removal unchanged",
       "needed_by": [],
@@ -160,9 +166,10 @@
         "2026-09-26: filed as issue #2590 + PR #2593 (v6.0.7)",
         "2026-10-14: the v6.0.7-closed PR was reopened by jozanek and retargeted to v6.0.9; head rebased onto v6.0.9 (production lines unchanged); patch re-exported 2026-10-15 for base v6.0.8",
         "2026-11-02: #2593 merged into `v6.0.10` on 2026-10-24; no release carries it yet (newest release v6.0.8), so it stays in the stack",
-        "2026-11-02: re-exported from the merged #2593: a typed MalformedModifierError pattern and an INFO line with the error message (was DEBUG); same decision"
+        "2026-11-02: re-exported from the merged #2593: a typed MalformedModifierError pattern and an INFO line with the error message (was DEBUG); same decision",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> CONTAINED"
       ],
-      "remove_when": "the v6.0.10 release (#2593 is merged into the v6.0.10 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     },
     {
       "id": "010",
@@ -170,7 +177,7 @@
       "title": "Move the best header to a tying chain with complete blocks; key the sync info caches by the best header",
       "origin": "upstream PR by jozanek (not ours); production diff only",
       "upstream_pr": 2721,
-      "upstream_head": "b565f5bede",
+      "upstream_head": "5fbfc4be54",
       "status": "proposed",
       "added": "2026-10-15",
       "fixes": "a node whose best full block and best header sit on different forks at the same height (issue #525, equal-score tie); sync summaries served from a cache keyed by height alone after the best header changes at the same height",
@@ -180,9 +187,10 @@
       ],
       "witness": "pr-scenario on GitHub-hosted runners, #2721 (b565f5bed) on its merge base d95c4fd2a (= v6.0.8 + the 6.0.9 version string), 2026-10-15: sibling-fork 5x2 (run 38834283280): base diverged in 10 of 10 runs (E_total 6-16), candidate 0 of 10 (D_total 0), agreement in all 20; fork-convergence-smoke 5x2 (run 38834289703): both roles switched 10 of 10, unresponsive_after 0 in all (no stall, unlike #2313 on the combined stack). Not needed by fork-convergence any more: the v6.0.8 release alone switched 38 of 38 valid runs in its A/A (run 38833185418; v6.0.6: 23 of 40)",
       "responses": [
-        "2026-10-13: #2313 closed by jozanek: Replaced by #2721 on v6.0.9 (thanks us for the reproduction and the stall report)"
+        "2026-10-13: #2313 closed by jozanek: Replaced by #2721 on v6.0.9 (thanks us for the reproduction and the stall report)",
+        "2026-12-31: v6.0.9 was released on 2026-12-28 without #2721 (open, now on v6.0.11). The PR head moved from b565f5bed to 5fbfc4be5: a merge of v6.0.11 and one more production change, 'Apply the tie rule to the first full block' (FullBlockProcessor). Re-exported from the PR's merge base with v6.0.11 (9e7e22706) to that head, production paths only; check.sh v6.0.9 -> NEEDED"
       ],
-      "remove_when": "the first release that carries #2721 (open on v6.0.9)"
+      "remove_when": "the first release that carries #2721 (open on v6.0.11)"
     },
     {
       "id": "011",
@@ -191,7 +199,7 @@
       "origin": "upstream PR by ocakciomursel-pixel (not ours; co-authored by jozanek); production diff only",
       "upstream_pr": 2802,
       "upstream_head": "a319435527",
-      "status": "merged-unreleased",
+      "status": "merged-in-v6.0.9",
       "added": "2026-10-26",
       "fixes": "a pruned node that keeps old full blocks for good: the blocks applied with its first full block (issue #2794), one height whenever a block arrives ahead of its parent (the step that applies both takes its floor from the lower one), and all but one height of each voting-epoch move of the floor",
       "needed_by": [
@@ -199,9 +207,10 @@
       ],
       "witness": "ref-specs on GitHub-hosted runners, run 40256526836 (patches/ergo-2794/): a VerifyADHistorySpecification property (a block stored ahead of its parent) fails on v6.0.8 c1a69f65d and v6.0.9 9f77ea638 with Vector(5) and passes on 9f77ea638 + #2802 and on v6.0.10 f2f932bd6; the v6.0.9 release check (40225118118) had bootstrap-modes red with block 5 kept on the pruned node",
       "responses": [
-        "2026-10-24: merged into v6.0.10 (a31943552); issue #2794 still open"
+        "2026-10-24: merged into v6.0.10 (a31943552); issue #2794 still open",
+        "2026-12-31: released in v6.0.9 (2026-12-28; the PR's merge commit is an ancestor of the tag); check.sh v6.0.9 -> CONTAINED"
       ],
-      "remove_when": "the v6.0.10 release (#2802 is merged into the v6.0.10 branch)"
+      "remove_when": "removed: shipped in v6.0.9"
     }
   ],
   "clone_env": "DIFFRUN_ERGO_CLONE",

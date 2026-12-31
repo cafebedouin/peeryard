@@ -8,12 +8,12 @@ name: peeryard A/A calibration
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: 'ergoplatform/ergo release tag to calibrate (the jar is its ergo-<version>.jar asset)', default: 'v6.0.8' }
+      tag: { description: 'ergoplatform/ergo release tag to calibrate (the jar is its ergo-<version>.jar asset)', default: 'v6.0.9' }
       sha256: { description: 'sha256 of that jar; empty = the release''s own ergo-<version>.jar.sha256 asset (published since v6.0.8), checked when either exists', default: '' }
       node: { description: 'release (the tag asset in both roles), reference (the release plus the carried patches, built here; sibling-fork on its own set) or pr2721 (the release plus patch 010 alone, ergoplatform/ergo#2721, built here; both scenarios)', default: 'release' }
   push:
     branches: [ 'ci/aa' ]
-run-name: "A/A calibration on ${{ inputs.tag || 'v6.0.8' }} (${{ inputs.node || 'release' }})"
+run-name: "A/A calibration on ${{ inputs.tag || 'v6.0.9' }} (${{ inputs.node || 'release' }})"
 permissions:
   contents: read
 jobs:
@@ -36,7 +36,7 @@ jobs:
       - name: Build the reference node and the sibling-fork set
         env:
           NODE: ${{ inputs.node }}
-          TAG: ${{ inputs.tag || 'v6.0.8' }}
+          TAG: ${{ inputs.tag || 'v6.0.9' }}
         run: |
           export DIFFRUN_ERGO_CLONE="$HOME/ergo-clone" JAVA8_HOME="$JAVA_HOME"
           out="$GITHUB_WORKSPACE/jars"; mkdir -p "$out"
@@ -77,7 +77,7 @@ jobs:
           - { scenario: sibling-fork, shard: 4, pairs: 2 }
           - { scenario: sibling-fork, shard: 5, pairs: 2 }
     env:
-      TAG: ${{ inputs.tag || 'v6.0.8' }}
+      TAG: ${{ inputs.tag || 'v6.0.9' }}
       SHA: ${{ inputs.sha256 || '' }}
       NODE: ${{ inputs.node || 'release' }}
     steps:
@@ -147,7 +147,7 @@ jobs:
       - name: Pooled A/A rates
         env:
           NODE: ${{ inputs.node || 'release' }}
-          TAG: ${{ inputs.tag || 'v6.0.8' }}
+          TAG: ${{ inputs.tag || 'v6.0.9' }}
         run: |
           # both pools are written whatever either says; a pool aa_pool.py refuses (no shards, mixed jars, a bad
           # verdict) then fails the job, so a missing rate is never a green run

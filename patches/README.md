@@ -123,29 +123,29 @@ until 2026-10-15 `ergo/001`, #2511, keyed by tip and mode, whose mode half #2649
 assembled with a fixture fix for `DeepRollBackSpec` on ergoplatform/ergo#2535 (the comment of 2026-09-26 there gives
 the 28-run isolation table on v6.0.7: the spec passes only with a sync-point fix and the scan-back, 20 of 20 with the
 fixture fix). `ergo/004` (#2596) is the pruned-digest NiPoPoW stall; `ergo/006` to `009` are four independent one-line concerns found while running the suite on v6.0.7, and `ergo/011` (#2802) is the pruning floor on a better chain. The stack is
-based on v6.0.8 since 2026-10-15.
+based on v6.0.9 since 2026-12-31 (v6.0.8 from 2026-10-15 until then).
 
 **Toward the plain release.** The aim is to run the current release with no patches at all; every entry says when it
-leaves (`remove_when`). When v6.0.9 ships, the base moves to it and `ergo/004`, `005`, `007` and `008` leave (merged into
-its branch); when v6.0.10 ships, `006`, `009` and `011` leave. That leaves `002` (#2573) and `010` (#2721), both open.
-`check.sh` marks a patch CONTAINED once the release carries it. Three entries (`007`, `008`, `009`) are needed by no
-scenario, and `004` only by a variant not yet written: they can leave the stack before those releases, once a suite run
-without them matches one with them.
+leaves (`remove_when`). v6.0.9 (2026-12-28) carries `ergo/002`, `004` to `009` and `011`, so the base moved to it and
+those eight left the stack; they stay in the list as `merged-in-v6.0.9`. That leaves `010` (#2721), open on v6.0.11.
+`check.sh` marks a patch CONTAINED once the release carries it. `002`, `004` and `005` read COLLIDES on v6.0.9 although
+it carries them: each export reverse-applies at its PR's merge commit, and later changes in the release touch the same
+lines.
 
 The witness column of `patches.json` summarizes runs whose captures are not in this repository (`audits/` is local by
 design); a patch of ours is the upstream commit as exported, with its author and co-author trailers.
 
 | repo | id | patch | origin | upstream | status | needed by | remove when |
 |---|---|---|---|---|---|---|---|
-| ergo | 002 | MempoolAuditor: rebroadcast a pooled transaction together with its in-pool ancestors | ours | ergoplatform/ergo#2573 | proposed | `rig reorg-mempool` | the first release that carries #2573 (open on v6.0.11); earlier if reorg-mempool passes on the plain release without it (v6.0.8 carries #2641, which shrank the window this patch closes) |
-| ergo | 004 | Do not start full block download inside a NiPoPoW headers gap | ours | ergoplatform/ergo#2596 | merged-unreleased | `rig nipopow-bootstrap (pruned digest variant, to be added)` | the v6.0.9 release (#2596 is merged into the v6.0.9 branch) |
-| ergo | 005 | Do not scan below minimal full block height for block sections near the tip | ours | ergoplatform/ergo#2581 | merged-unreleased | `rig nipopow-bootstrap` | the v6.0.9 release (#2581 is merged into the v6.0.9 branch) |
-| ergo | 006 | Check a header's age against its parent's own height, not the height index | ours | ergoplatform/ergo#2580 | merged-unreleased | `diffrun fork-convergence (loaded hosts)` | the v6.0.10 release (#2580 is merged into the v6.0.10 branch) |
-| ergo | 007 | Do not request announced ADProofs on a node that stores the UTXO set | ours | ergoplatform/ergo#2585 | merged-unreleased | none (a fix the stack carries) | the v6.0.9 release (#2585 is merged into the v6.0.9 branch) |
-| ergo | 008 | Drop a requested copy of a modifier already in history instead of penalizing the sender | ours | ergoplatform/ergo#2592 | merged-unreleased | none (a fix the stack carries) | the v6.0.9 release (#2592 is merged into the v6.0.9 branch) |
-| ergo | 009 | Log a cached copy of a stored modifier as a duplicate, not as permanently invalid | ours | ergoplatform/ergo#2593 | merged-unreleased | none (a fix the stack carries) | the v6.0.10 release (#2593 is merged into the v6.0.10 branch) |
-| ergo | 010 | Move the best header to a tying chain with complete blocks; key the sync info caches by the best header | jozanek (not ours); production diff only | ergoplatform/ergo#2721 | proposed | `diffrun sibling-fork` | the first release that carries #2721 (open on v6.0.9) |
-| ergo | 011 | Prune full blocks from the previous minimal full block height on a better chain | ocakciomursel-pixel (not ours; co-authored by jozanek); production diff only | ergoplatform/ergo#2802 | merged-unreleased | `rig bootstrap-modes (pruning checked at every height)` | the v6.0.10 release (#2802 is merged into the v6.0.10 branch) |
+| ergo | 002 | MempoolAuditor: rebroadcast a pooled transaction together with its in-pool ancestors | ours | ergoplatform/ergo#2573 | merged-in-v6.0.9 | `rig reorg-mempool` | removed: shipped in v6.0.9 |
+| ergo | 004 | Do not start full block download inside a NiPoPoW headers gap | ours | ergoplatform/ergo#2596 | merged-in-v6.0.9 | `rig nipopow-bootstrap (pruned digest variant, to be added)` | removed: shipped in v6.0.9 |
+| ergo | 005 | Do not scan below minimal full block height for block sections near the tip | ours | ergoplatform/ergo#2581 | merged-in-v6.0.9 | `rig nipopow-bootstrap` | removed: shipped in v6.0.9 |
+| ergo | 006 | Check a header's age against its parent's own height, not the height index | ours | ergoplatform/ergo#2580 | merged-in-v6.0.9 | `diffrun fork-convergence (loaded hosts)` | removed: shipped in v6.0.9 |
+| ergo | 007 | Do not request announced ADProofs on a node that stores the UTXO set | ours | ergoplatform/ergo#2585 | merged-in-v6.0.9 | none (a fix the stack carries) | removed: shipped in v6.0.9 |
+| ergo | 008 | Drop a requested copy of a modifier already in history instead of penalizing the sender | ours | ergoplatform/ergo#2592 | merged-in-v6.0.9 | none (a fix the stack carries) | removed: shipped in v6.0.9 |
+| ergo | 009 | Log a cached copy of a stored modifier as a duplicate, not as permanently invalid | ours | ergoplatform/ergo#2593 | merged-in-v6.0.9 | none (a fix the stack carries) | removed: shipped in v6.0.9 |
+| ergo | 010 | Move the best header to a tying chain with complete blocks; key the sync info caches by the best header | jozanek (not ours); production diff only | ergoplatform/ergo#2721 | proposed | `diffrun sibling-fork` | the first release that carries #2721 (open on v6.0.11) |
+| ergo | 011 | Prune full blocks from the previous minimal full block height on a better chain | ocakciomursel-pixel (not ours; co-authored by jozanek); production diff only | ergoplatform/ergo#2802 | merged-in-v6.0.9 | `rig bootstrap-modes (pruning checked at every height)` | removed: shipped in v6.0.9 |
 | ergo-node-rust | 001 | feat(config): add a private devnet network ([proxy] network = "devnet") | ours | mwaddip/ergo-node-rust#28 | proposed | `rig ergo-node-rust-follow`, `rig ergo-node-rust-follow-magic` | mwaddip/ergo-node-rust merges #28 and a release carries it |
 | ergo-node-rust | 002 | feat(p2p): [proxy] magic overrides the devnet's wire magic | ours | mwaddip/ergo-node-rust#29 | proposed | `rig ergo-node-rust-follow-magic` | mwaddip/ergo-node-rust merges #29 and a release carries it |
 | arkadianet | 001 | [chain] devnet_magic overrides the devnet's wire magic | ours | arkadianet/ergo#362 | merged-in-v0.9.0 | `rig arkadianet-mine-magic` | removed: shipped in arkadianet v0.9.0 |

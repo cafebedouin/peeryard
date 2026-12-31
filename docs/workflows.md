@@ -119,7 +119,7 @@ its input's documented range, and at a cap an input description states ("arms x 
   pools, then fails when `aa_pool.py` refused either (no shards, a bad verdict): a missing rate is a red run, not a green
   one (`pooled.txt` is uploaded either way). The build job names the stack build that failed.
 - **Trigger**: dispatch; push to `ci/aa`; dispatched by `release-watch.yml` on a new release. **Inputs**: `tag`
-  (default `v6.0.8`), `sha256` (default empty: the release's own `.jar.sha256` asset), `node` (`release`, `reference`
+  (default `v6.0.9`), `sha256` (default empty: the release's own `.jar.sha256` asset), `node` (`release`, `reference`
   or `pr2721`).
 - **Size**: 10 shard jobs (5 per scenario, 4 and 2 pairs) at 150 min: upper bound 1,500 min (25 runner-hours) for
   `node=release`; `reference` and `pr2721` add a 120-min build job, 1,620 min. The `pool` job sets no limit.

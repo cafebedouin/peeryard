@@ -27,8 +27,8 @@ env:
   EXAMPLES: ${{ inputs.examples }}
   SWEEP_REPEATS: ${{ inputs.repeats || '1' }}
   SWEEP_NODE: ${{ inputs.node || 'reference' }}
-  RELEASE_TAG: v6.0.8
-  RELEASE_SHA256: e1269f3c9b1c75d29f1f1bded720101792db41118757016123de113668353346   # the release's own ergo-6.0.8.jar.sha256; class files checked against a source build (2026-10-15)
+  RELEASE_TAG: v6.0.9
+  RELEASE_SHA256: bbc0ae76dcf0fee192cdf26daf437ba6c6f9eb1054fee657955c20beb2a4fbe6   # the release's own ergo-6.0.9.jar.sha256; class files checked against a source build (2026-12-31)
 jobs:
   build:
     runs-on: ubuntu-24.04

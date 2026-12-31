@@ -1,7 +1,7 @@
 # peeryard patch ergo/010: Move the best header to a tying chain with complete blocks; key the sync info caches by the best header
 # upstream: ergoplatform/ergo#2721 (proposed upstream by jozanek; replaces #2313 and covers #2511's cache keying); origin, witness and responses in patches.json
 diff --git a/src/main/scala/org/ergoplatform/network/ErgoNodeViewSynchronizer.scala b/src/main/scala/org/ergoplatform/network/ErgoNodeViewSynchronizer.scala
-index 7907ddea7..c0cd56ab7 100644
+index 17c9f3831..99ab1479b 100644
 --- a/src/main/scala/org/ergoplatform/network/ErgoNodeViewSynchronizer.scala
 +++ b/src/main/scala/org/ergoplatform/network/ErgoNodeViewSynchronizer.scala
 @@ -73,9 +73,10 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
@@ -17,7 +17,7 @@ index 7907ddea7..c0cd56ab7 100644
  
    private val networkSettings: NetworkSettings = settings.scorexSettings.network
  
-@@ -331,24 +332,24 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
+@@ -371,24 +372,24 @@ class ErgoNodeViewSynchronizer(networkControllerRef: ActorRef,
  
    /** Get V1 sync info from cache or load it from history and add to cache */
    private def getV1SyncInfo(history: ErgoHistory): ErgoSyncInfoV1 = {
@@ -51,10 +51,20 @@ index 7907ddea7..c0cd56ab7 100644
        }
    }
 diff --git a/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/FullBlockProcessor.scala b/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/FullBlockProcessor.scala
-index f9e89f91a..c4b5000b4 100644
+index 0b4f585b1..2bf925824 100644
 --- a/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/FullBlockProcessor.scala
 +++ b/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/FullBlockProcessor.scala
-@@ -99,7 +99,8 @@ trait FullBlockProcessor extends HeadersProcessor {
+@@ -75,7 +75,8 @@ trait FullBlockProcessor extends HeadersProcessor {
+         .takeWhile(_.isDefined)
+         .flatten
+       logStatus(Seq(), toApply, fullBlock, None)
+-      val additionalIndexes = toApply.map(b => chainStatusKey(b.id) -> FullBlockProcessor.BestChainMarker)
++      val additionalIndexes = toApply.map(b => chainStatusKey(b.id) -> FullBlockProcessor.BestChainMarker) ++
++        bestHeaderRowsOnTie(newBestBlockHeader)
+       updateStorage(newModRow, newBestBlockHeader.id, additionalIndexes).map { _ =>
+         ProgressInfo(None, Seq.empty, headers.headers.dropRight(1) ++ toApply, Seq.empty)
+       }
+@@ -100,7 +101,8 @@ trait FullBlockProcessor extends HeadersProcessor {
  
        // insert updated chains statuses
        val additionalIndexes = toApply.map(b => chainStatusKey(b.id) -> FullBlockProcessor.BestChainMarker) ++
@@ -64,7 +74,7 @@ index f9e89f91a..c4b5000b4 100644
        updateStorage(newModRow, newBestBlockHeader.id, additionalIndexes).map { _ =>
          // remove block ids which have no chance to be applied
          val minForkRootHeight = toApply.last.height - nodeSettings.keepVersions
-@@ -115,6 +116,27 @@ trait FullBlockProcessor extends HeadersProcessor {
+@@ -117,6 +119,27 @@ trait FullBlockProcessor extends HeadersProcessor {
        }
    }
  
@@ -93,10 +103,10 @@ index f9e89f91a..c4b5000b4 100644
      *
      * @param id - id of a header to compare
 diff --git a/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/HeadersProcessor.scala b/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/HeadersProcessor.scala
-index 0a801ccd5..e85c0cfb9 100644
+index ee520d8d4..7c9f25135 100644
 --- a/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/HeadersProcessor.scala
 +++ b/src/main/scala/org/ergoplatform/nodeView/history/storage/modifierprocessors/HeadersProcessor.scala
-@@ -205,6 +205,13 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
+@@ -208,6 +208,13 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
      Seq(heightIdsKey(h.height) -> (headerIdsAtHeight(h.height) :+ h.id).flatMap(idToBytes).toArray)
    }
  
@@ -110,7 +120,7 @@ index 0a801ccd5..e85c0cfb9 100644
    /**
      * Update header ids to ensure, that this block id and ids of all parent blocks are in the first position of
      * header ids at this height
-@@ -213,7 +220,7 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
+@@ -216,7 +223,7 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
      val prevHeight = headersHeight
      log.info(s"New best header ${h.encodedId} with score $score. New height ${h.height}, old height $prevHeight")
      val self: (ByteArrayWrapper, Array[Byte]) =
@@ -119,7 +129,7 @@ index 0a801ccd5..e85c0cfb9 100644
      val parentHeaderOpt: Option[Header] = typedModifierById[Header](h.parentId)
      val forkHeaders = parentHeaderOpt.toSeq
        .flatMap(parent => headerChainBack(h.height, parent, h => isInBestChain(h)).headers)
-@@ -322,7 +329,7 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
+@@ -328,7 +335,7 @@ trait HeadersProcessor extends ToDownloadProcessor with PopowProcessor with Scor
      }
    }
  

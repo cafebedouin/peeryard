@@ -1,0 +1,308 @@
+diff --git a/ergo-lib/src/wallet/tx_context.rs b/ergo-lib/src/wallet/tx_context.rs
+index 25318c2a..02650018 100644
+--- a/ergo-lib/src/wallet/tx_context.rs
++++ b/ergo-lib/src/wallet/tx_context.rs
+@@ -731,10 +731,9 @@ mod test {
+     fn valid_transaction_generator() -> impl Strategy<Value = (Vec<ErgoBox>, Transaction)> {
+         let true_tree = ErgoTree::new(
+             ErgoTreeHeader::v0(true),
+-            &Expr::Const(Constant {
+-                tpe: ergotree_ir::types::stype::SType::SBoolean,
+-                v: Literal::Boolean(true),
+-            }),
++            &Expr::Const(
++                ergotree_ir::sigma_protocol::sigma_boolean::SigmaBoolean::TrivialProp(true).into(),
++            ),
+         )
+         .unwrap();
+         valid_transaction_gen_with_tree(true_tree)
+@@ -905,10 +904,9 @@ mod test {
+         let state_context = force_any_val();
+         let false_tree = ErgoTree::new(
+             ErgoTreeHeader::v0(true),
+-            &Expr::Const(Constant {
+-                tpe: ergotree_ir::types::stype::SType::SBoolean,
+-                v: Literal::Boolean(false),
+-            }),
++            &Expr::Const(
++                ergotree_ir::sigma_protocol::sigma_boolean::SigmaBoolean::TrivialProp(false).into(),
++            ),
+         )
+         .unwrap();
+         proptest!(|((boxes, tx) in valid_transaction_gen_with_tree(false_tree))| {
+@@ -1029,6 +1027,125 @@ mod test {
+         }
+     }
+ 
++    #[test]
++    fn repeated_data_inputs_and_rent_outputs_are_refused_from_height_1885000() {
++        // rules 110 and 125: (accepted from the gate on, boxes spent, data boxes, transaction at
++        // the height below the gate, transaction at the gate); verdicts of the ergo v6.0.9 jar
++        use ergotree_ir::serialization::SigmaSerializable;
++        let boxes = |hex: &str| {
++            hex.split(',')
++                .filter(|b| !b.is_empty())
++                .map(|b| ErgoBox::sigma_parse_bytes(&base16::decode(b).unwrap()).unwrap())
++                .collect::<Vec<_>>()
++        };
++        let mut state_context: ErgoStateContext = force_any_val();
++        state_context.parameters = Parameters::default();
++        for (accepted, spent, data, below, at) in [
++            (
++                // one data box listed three times
++                false,
++                "8094ebdc030008d3000000050505050505050505050505050505050505050505050505050505050505050500",
++                "8094ebdc030008d3000000090909090909090909090909090909090909090909090909090909090909090900,8094ebdc030008d3000000090909090909090909090909090909090909090909090909090909090909090900,8094ebdc030008d3000000090909090909090909090909090909090909090909090909090909090909090900",
++                "0137f7c8e73cdf49b671fe5ae9b1a31ab8192ee3bdc62a4bde00cf8ccee7f24af00000030cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d099600018094ebdc030008d3000000",
++                "0137f7c8e73cdf49b671fe5ae9b1a31ab8192ee3bdc62a4bde00cf8ccee7f24af00000030cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d099600018094ebdc030008d3000000",
++            ),
++            (
++                // the same box listed twice
++                true,
++                "8094ebdc030008d3000000050505050505050505050505050505050505050505050505050505050505050500",
++                "8094ebdc030008d3000000090909090909090909090909090909090909090909090909090909090909090900,8094ebdc030008d3000000090909090909090909090909090909090909090909090909090909090909090900",
++                "0137f7c8e73cdf49b671fe5ae9b1a31ab8192ee3bdc62a4bde00cf8ccee7f24af00000020cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d099600018094ebdc030008d3000000",
++                "0137f7c8e73cdf49b671fe5ae9b1a31ab8192ee3bdc62a4bde00cf8ccee7f24af00000020cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d09960cd5da9db78ac15f6422b32314449094b148f404bceb9a0d25028b09687d099600018094ebdc030008d3000000",
++            ),
++            (
++                // two rent claims on output 0
++                false,
++                "8094ebdc030008d2000000060606060606060606060606060606060606060606060606060606060606060600,8094ebdc030008d2000000070707070707070707070707070707070707070707070707070707070707070700",
++                "",
++                "02497d0e41112e5195685be13a3125fe4ec454cfd325e7b4adb8f7785683e6751000017f0300cada6134987b574f0cf58bc0eb238fe8e28bbc831a444ad55a467d84a90dc91900017f030000000280b3ffc4030008d2c78673000080f5d6f4030008d3c786730000",
++                "02497d0e41112e5195685be13a3125fe4ec454cfd325e7b4adb8f7785683e6751000017f0300cada6134987b574f0cf58bc0eb238fe8e28bbc831a444ad55a467d84a90dc91900017f030000000280b3ffc4030008d2c88673000080f5d6f4030008d3c886730000",
++            ),
++            (
++                // one claim on each of two outputs
++                true,
++                "8094ebdc030008d2000000060606060606060606060606060606060606060606060606060606060606060600,8094ebdc030008d2000000070707070707070707070707070707070707070707070707070707070707070700",
++                "",
++                "02497d0e41112e5195685be13a3125fe4ec454cfd325e7b4adb8f7785683e6751000017f0300cada6134987b574f0cf58bc0eb238fe8e28bbc831a444ad55a467d84a90dc91900017f030200000380b3ffc4030008d2c78673000080b3ffc4030008d2c78673000080c2d72f0008d3c786730000",
++                "02497d0e41112e5195685be13a3125fe4ec454cfd325e7b4adb8f7785683e6751000017f0300cada6134987b574f0cf58bc0eb238fe8e28bbc831a444ad55a467d84a90dc91900017f030200000380b3ffc4030008d2c88673000080b3ffc4030008d2c88673000080c2d72f0008d3c886730000",
++            ),
++            (
++                // `0: Short` and `0: Int`, in inputs that claim no rent
++                false,
++                "8094ebdc030008d3e0fe720000060606060606060606060606060606060606060606060606060606060606060600,8094ebdc030008d3e0fe720000070707070707070707070707070707070707070707070707070707070707070700",
++                "",
++                "0253df3e779ccce83bb41b868bb5962e1c8fe37cf446bd3328463ed6375115366400017f030075ca97b6f86ecdca185020508f7e6d5f44c9e4b25427a8858974228bbb1651c700017f040000000180a8d6b9070008d3e0fe720000",
++                "0253df3e779ccce83bb41b868bb5962e1c8fe37cf446bd3328463ed6375115366400017f030075ca97b6f86ecdca185020508f7e6d5f44c9e4b25427a8858974228bbb1651c700017f040000000180a8d6b9070008d3e0fe720000",
++            ),
++            (
++                // `0: Int` and `0: BigInt`
++                true,
++                "8094ebdc030008d3e0fe720000060606060606060606060606060606060606060606060606060606060606060600,8094ebdc030008d3e0fe720000070707070707070707070707070707070707070707070707070707070707070700",
++                "",
++                "0253df3e779ccce83bb41b868bb5962e1c8fe37cf446bd3328463ed6375115366400017f040075ca97b6f86ecdca185020508f7e6d5f44c9e4b25427a8858974228bbb1651c700017f06010000000180a8d6b9070008d3e0fe720000",
++                "0253df3e779ccce83bb41b868bb5962e1c8fe37cf446bd3328463ed6375115366400017f040075ca97b6f86ecdca185020508f7e6d5f44c9e4b25427a8858974228bbb1651c700017f06010000000180a8d6b9070008d3e0fe720000",
++            ),
++        ] {
++            let mut validate = |height: u32, tx: &str| {
++                let tx = Transaction::sigma_parse_bytes(&base16::decode(tx).unwrap()).unwrap();
++                state_context.pre_header.height = height;
++                TransactionContext::new(tx, boxes(spent), boxes(data))
++                    .unwrap()
++                    .validate(&state_context)
++            };
++            validate(1_884_999, below).unwrap();
++            match validate(1_885_000, at) {
++                Ok(_) => assert!(accepted, "{at}"),
++                Err(e) => {
++                    assert!(!accepted, "{at}: {e}");
++                    assert!(e.to_string().contains("repeat"), "{e}");
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn an_output_that_does_not_read_back_is_refused_from_height_1948240() {
++        // ergo v6.0.9 rule 126 and two cases of its spec (`ErgoStateSpecification`): R4 holds a
++        // v3-only method call, or an `Upcast` written as its constant. Then a plain constant
++        use super::verify_output;
++        use ergotree_ir::ergo_tree::ErgoTreeVersion;
++        use ergotree_ir::serialization::sigma_byte_reader::{from_bytes, SigmaByteRead};
++        use ergotree_ir::serialization::SigmaSerializable;
++        // value, `sigmaProp(true)`, creation height 0, no tokens, then the registers
++        let head = "80cab5ee010008d30000";
++        let output = |registers: &str| {
++            let bytes = base16::decode(&format!("{head}{registers}")).unwrap();
++            let candidate = from_bytes(bytes.as_slice())
++                .with_tree_version(ErgoTreeVersion::V3, ErgoBoxCandidate::sigma_parse)
++                .unwrap();
++            ErgoBox::from_box_candidate(&candidate, TxId::zero(), 0).unwrap()
++        };
++        let mut state_context: ErgoStateContext = force_any_val();
++        state_context.parameters = Parameters::default();
++        for (registers, readable) in [
++            ("01830101dc0c1f8301040402018301040402", false),
++            ("018301057e040205", false),
++            ("01040e", true),
++        ] {
++            let output = output(registers);
++            state_context.pre_header.height = 1_948_239;
++            verify_output(&state_context, &output, 0).unwrap();
++            state_context.pre_header.height = 1_948_240;
++            match verify_output(&state_context, &output, 0) {
++                Ok(()) => assert!(readable, "{registers}"),
++                Err(e) => {
++                    assert!(!readable, "{registers}: {e}");
++                    assert!(e.to_string().contains("cannot be read back"), "{e}");
++                }
++            }
++        }
++    }
++
+     #[test]
+     fn an_output_the_default_context_cannot_write_fails_the_output_checks() {
+         // SANTA `evaluated-values-spend` entry 46: C2's twin, an empty `Coll[Int => Int]`, as
+@@ -1529,10 +1646,9 @@ mod test {
+     fn test_monotonic_box_creation() {
+         let true_tree = ErgoTree::new(
+             ErgoTreeHeader::v0(true),
+-            &Expr::Const(Constant {
+-                tpe: ergotree_ir::types::stype::SType::SBoolean,
+-                v: Literal::Boolean(true),
+-            }),
++            &Expr::Const(
++                ergotree_ir::sigma_protocol::sigma_boolean::SigmaBoolean::TrivialProp(true).into(),
++            ),
+         )
+         .unwrap();
+ 
+diff --git a/ergotree-interpreter/src/eval.rs b/ergotree-interpreter/src/eval.rs
+index 980f0f51..f193c477 100644
+--- a/ergotree-interpreter/src/eval.rs
++++ b/ergotree-interpreter/src/eval.rs
+@@ -791,6 +791,8 @@ pub mod test_util {
+         let expr = from_bytes(&bytes[root..])
+             .with_tree_version(ErgoTreeVersion::V3, Expr::sigma_parse)
+             .unwrap();
++        // below the height from which `startsWith` and `endsWith` fail
++        ctx.height = 1;
+         ctx.activated_script_version_byte = 3;
+         ctx.tree_version.set(ErgoTreeVersion::V3);
+         ctx.jit_cost.set(0);
+diff --git a/ergotree-interpreter/src/eval/coll_shape.rs b/ergotree-interpreter/src/eval/coll_shape.rs
+index 12fba8b8..58543c62 100644
+--- a/ergotree-interpreter/src/eval/coll_shape.rs
++++ b/ergotree-interpreter/src/eval/coll_shape.rs
+@@ -463,6 +463,8 @@ pub(crate) mod santa_rows {
+             .with_tree_version(version, Expr::sigma_parse)
+             .unwrap();
+         let mut ctx = force_any_val::<Context>();
++        // below the height from which `startsWith` and `endsWith` fail
++        ctx.height = 1;
+         ctx.activated_script_version_byte = 3;
+         ctx.tree_version.set(version);
+         ctx.jit_cost.set(0);
+diff --git a/ergotree-interpreter/src/eval/scoll.rs b/ergotree-interpreter/src/eval/scoll.rs
+index 16df5763..992da79b 100644
+--- a/ergotree-interpreter/src/eval/scoll.rs
++++ b/ergotree-interpreter/src/eval/scoll.rs
+@@ -553,7 +553,9 @@ mod tests {
+     use ergotree_ir::types::stype::SType;
+     use ergotree_ir::types::stype_param::STypeVar;
+ 
+-    use crate::eval::test_util::{eval_out_wo_ctx, try_eval_out_wo_ctx};
++    use crate::eval::test_util::{eval_out, eval_out_wo_ctx, try_eval_out, try_eval_out_wo_ctx};
++    use crate::eval::Context;
++    use sigma_test_util::force_any_val;
+ 
+     #[test]
+     fn eval_index_of() {
+@@ -1223,7 +1225,7 @@ mod tests {
+             )
+             .unwrap()
+             .into();
+-            eval_out_wo_ctx(&mc)
++            eval_out(&mc, &ctx_at(1_951_592))
+         }
+         fn starts_with_byte_array(input: Vec<i8>, prefix: Vec<i8>) -> bool {
+             let mc: Expr = MethodCall::new(
+@@ -1235,7 +1237,7 @@ mod tests {
+             )
+             .unwrap()
+             .into();
+-            eval_out_wo_ctx(&mc)
++            eval_out(&mc, &ctx_at(1_951_592))
+         }
+         assert!(starts_with(vec![1, 2, 3], vec![1, 2]));
+         assert!(starts_with(vec![1, 2, 3], vec![1, 2, 3]));
+@@ -1262,7 +1264,7 @@ mod tests {
+             )
+             .unwrap()
+             .into();
+-            eval_out_wo_ctx(&mc)
++            eval_out(&mc, &ctx_at(1_951_592))
+         }
+         fn ends_with_byte_array(input: Vec<i8>, suffix: Vec<i8>) -> bool {
+             let mc: Expr = MethodCall::new(
+@@ -1274,7 +1276,7 @@ mod tests {
+             )
+             .unwrap()
+             .into();
+-            eval_out_wo_ctx(&mc)
++            eval_out(&mc, &ctx_at(1_951_592))
+         }
+         assert!(!ends_with(vec![1, 2, 3], vec![1, 2]));
+         assert!(ends_with(vec![1, 2, 3], vec![2, 3]));
+@@ -1289,6 +1291,40 @@ mod tests {
+         assert!(ends_with_byte_array(vec![], vec![]));
+         assert!(ends_with_byte_array(vec![1, 2], vec![]));
+     }
++    /// A context at a given block height
++    fn ctx_at(height: u32) -> Context<'static> {
++        Context {
++            height,
++            ..force_any_val::<Context>()
++        }
++    }
++
++    #[test]
++    fn starts_with_and_ends_with_fail_from_height_1951593() {
++        use ergotree_ir::mir::if_op::If;
++        for method in [&*scoll::STARTS_WITH_METHOD, &*scoll::ENDS_WITH_METHOD] {
++            let call: Expr = MethodCall::new(
++                Constant::from(vec![1i64, 1]).into(),
++                method
++                    .clone()
++                    .with_concrete_types(&[(STypeVar::t(), SType::SLong)].into_iter().collect()),
++                vec![Constant::from(vec![1i64]).into()],
++            )
++            .unwrap()
++            .into();
++            assert!(eval_out::<bool>(&call, &ctx_at(1_951_592)));
++            assert!(try_eval_out::<bool>(&call, &ctx_at(1_951_593)).is_err());
++            // a call in the branch not taken does not fail the script
++            let not_taken: Expr = If {
++                condition: Box::new(Constant::from(true).into()),
++                true_branch: Box::new(Constant::from(true).into()),
++                false_branch: Box::new(call),
++            }
++            .into();
++            assert!(eval_out::<bool>(&not_taken, &ctx_at(1_951_593)));
++        }
++    }
++
+     #[test]
+     fn eval_get() {
+         fn get(input: Vec<i64>, index: i32) -> Option<i64> {
+@@ -1313,8 +1349,6 @@ mod tests {
+     #[test]
+     fn scoll_methods_charge_scala_costkinds() {
+         use crate::eval::test_util::eval_out;
+-        use ergotree_ir::chain::context::Context;
+-        use sigma_test_util::force_any_val;
+ 
+         // Isolate a method's costKind exactly as snumeric's
+         // `numeric_method_charges_costkind`: a MethodCall node charges Fixed(4)
+@@ -1328,7 +1362,7 @@ mod tests {
+         // 10+1 = 11. Pre-fix all three charged a flat 20.
+         let obj_expr: Expr = Constant::from(vec![1i64, 2i64, 3i64]).into();
+ 
+-        let ctx = force_any_val::<Context>();
++        let ctx = ctx_at(1);
+         // Standalone receiver eval cost -- the same Constant is re-evaluated
+         // inside each MethodCall below, so this delta is reused as the subtrahend.
+         let mark = ctx.jit_cost_value();

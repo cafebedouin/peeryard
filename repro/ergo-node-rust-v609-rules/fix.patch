@@ -1,0 +1,173 @@
+diff --git a/ergo-lib/src/chain/transaction/ergo_transaction.rs b/ergo-lib/src/chain/transaction/ergo_transaction.rs
+index fc224c18..3c3ee52b 100644
+--- a/ergo-lib/src/chain/transaction/ergo_transaction.rs
++++ b/ergo-lib/src/chain/transaction/ergo_transaction.rs
+@@ -65,6 +65,15 @@ pub enum TxValidationError {
+     #[error("Output box size {0} > maximum {max_size}", max_size = ErgoBox::MAX_SCRIPT_SIZE)]
+     /// Script size is > [ErgoBox::MAX_SCRIPT_SIZE]
+     ScriptSizeExceeded(usize),
++    /// More than one data input repeats another (rule 110)
++    #[error("Data inputs repeat: {0} distinct of {1}, at most one may repeat")]
++    RepeatedDataInputs(usize, usize),
++    /// The input's value of context variable 127 repeats an earlier input's (rule 125)
++    #[error("Input {0} repeats a storage rent output index")]
++    RepeatedRentOutput(usize),
++    /// The bytes the UTXO set would store for an output do not read back as a box (rule 126)
++    #[error("Output {0} cannot be read back from its stored bytes")]
++    UnreadableOutput(BoxId),
+     #[error("TX context error: {0}")]
+     /// Transaction Context Error
+     TransactionContextError(#[from] TransactionContextError),
+diff --git a/ergo-lib/src/wallet/tx_context.rs b/ergo-lib/src/wallet/tx_context.rs
+index 02650018..eac10842 100644
+--- a/ergo-lib/src/wallet/tx_context.rs
++++ b/ergo-lib/src/wallet/tx_context.rs
+@@ -8,7 +8,7 @@ use crate::chain::ergo_state_context::ErgoStateContext;
+ use crate::chain::parameters::Parameters;
+ use crate::chain::transaction::ergo_transaction::{ErgoTransaction, TxValidationError};
+ use crate::chain::transaction::storage_rent::{
+-    storage_rent_verdict, StorageRentVerdict, STORAGE_CONTRACT_COST,
++    storage_rent_verdict, StorageRentVerdict, STORAGE_CONTRACT_COST, STORAGE_EXTENSION_INDEX,
+ };
+ use crate::chain::transaction::{Transaction, TransactionError};
+ use crate::ergotree_ir::chain::ergo_box::BoxId;
+@@ -21,7 +21,11 @@ use ergotree_interpreter::sigma_protocol::verifier::{
+ };
+ use ergotree_ir::chain::context::{CostLimitExceeded, TxIoVec};
+ use ergotree_ir::chain::ergo_box::{BoxTokens, ErgoBox};
++use ergotree_ir::chain::evaluated_value::EvaluatedValue;
+ use ergotree_ir::chain::token::{TokenAmount, TokenId};
++use ergotree_ir::mir::constant::Literal;
++use ergotree_ir::serialization::sigma_byte_reader::from_bytes;
++use ergotree_ir::serialization::SigmaSerializable;
+ use thiserror::Error;
+ 
+ use super::signing::{make_context, update_context};
+@@ -222,6 +226,9 @@ impl TransactionContext<Transaction> {
+                 init_cost_block.saturating_mul(10),
+             ));
+         }
++        if state_context.pre_header.height >= RULES_110_125_ACTIVATION_HEIGHT {
++            verify_data_inputs_and_rent_outputs(&self.spending_tx)?;
++        }
+ 
+         // Running tx cost in BLOCK units, mirroring the JVM's `currentTxCost`. The
+         // cost limit is enforced in block units — NOT against the raw JIT accumulator.
+@@ -345,6 +352,61 @@ impl TransactionContext<Transaction> {
+     }
+ }
+ 
++/// First height of the checks in [`verify_data_inputs_and_rent_outputs`]: ergo
++/// `ErgoTransaction.DataInputsUniquenessHeight` and
++/// `ValidationRules.StorageRentDistinctOutputsActivationHeight`, the same on every network
++const RULES_110_125_ACTIVATION_HEIGHT: u32 = 1_885_000;
++
++/// Rule 110 (`txDataInputsUnique`): at most one data input repeats another. Rule 125
++/// (`txRentDistinctOutputs`): the values of context variable 127 differ from input to input,
++/// whether or not the input claims storage rent.
++fn verify_data_inputs_and_rent_outputs(tx: &Transaction) -> Result<(), TxValidationError> {
++    let data_inputs = || tx.data_inputs.iter().flatten();
++    let count = data_inputs().count();
++    let distinct = data_inputs()
++        .map(|d| d.box_id)
++        .collect::<hashbrown::HashSet<_>>()
++        .len();
++    if distinct + 1 < count {
++        return Err(TxValidationError::RepeatedDataInputs(distinct, count));
++    }
++    let mut seen = hashbrown::HashSet::new();
++    for (idx, input) in tx.inputs.iter().enumerate() {
++        let extension = &input.spending_proof.extension;
++        if let Some(value) = extension.values.get(&STORAGE_EXTENSION_INDEX) {
++            // By number, whatever the integer type, as the reference does. No rent claim can use
++            // another value; those repeat only as the same bytes, and the reference refuses more
++            let key = match output_index(value) {
++                Some(index) => Ok(index),
++                None => Err(value.sigma_serialize_bytes()?),
++            };
++            if !seen.insert(key) {
++                return Err(TxValidationError::RepeatedRentOutput(idx));
++            }
++        }
++    }
++    Ok(())
++}
++
++/// The number, if the value is a non-negative `Byte`, `Short`, `Int` or `Long` constant
++fn output_index(value: &EvaluatedValue) -> Option<i64> {
++    let EvaluatedValue::Constant(constant) = value else {
++        return None;
++    };
++    let number = match constant.v {
++        Literal::Byte(n) => n.into(),
++        Literal::Short(n) => n.into(),
++        Literal::Int(n) => n.into(),
++        Literal::Long(n) => n,
++        _ => return None,
++    };
++    (number >= 0).then_some(number)
++}
++
++/// First height at which an output that cannot be read back is refused: ergo v6.0.9
++/// `ValidationRules.UnreadableOutputActivationHeight`, the same on every network
++const UNREADABLE_OUTPUT_ACTIVATION_HEIGHT: u32 = 1_948_240;
++
+ fn verify_output(
+     state_context: &ErgoStateContext,
+     output: &ErgoBox,
+@@ -387,6 +449,14 @@ fn verify_output(
+     if script_size > ErgoBox::MAX_SCRIPT_SIZE {
+         return Err(TxValidationError::ScriptSizeExceeded(script_size));
+     }
++    // Rule 126 (`txUnreadableOutput`): the stored bytes must read back as a box, read as the
++    // UTXO set is: tree version 0, the reader's default (`sigma_parse_bytes` reads at the highest)
++    if state_context.pre_header.height >= UNREADABLE_OUTPUT_ACTIVATION_HEIGHT {
++        let bytes = output.bytes()?;
++        if ErgoBox::sigma_parse(&mut from_bytes(bytes.as_slice())).is_err() {
++            return Err(TxValidationError::UnreadableOutput(output.box_id()));
++        }
++    }
+     Ok(())
+ }
+ 
+diff --git a/ergotree-interpreter/src/eval/scoll.rs b/ergotree-interpreter/src/eval/scoll.rs
+index 992da79b..c8771f7c 100644
+--- a/ergotree-interpreter/src/eval/scoll.rs
++++ b/ergotree-interpreter/src/eval/scoll.rs
+@@ -391,12 +391,28 @@ pub(crate) static REVERSE_EVAL_FN: EvalFn = |_mc, _env, ctx, obj, _args| {
+     Ok(Value::Coll(coll.rebuild_like(reversed)?))
+ };
+ 
++/// First height at which `Coll.startsWith` and `Coll.endsWith` fail: sigmastate v6.0.10
++/// `SCollectionHelpers.StartsWithEndsWithDisableHeight`, the same on every network.
++const STARTS_ENDS_WITH_DISABLE_HEIGHT: u32 = 1_951_593;
++
++/// `SCollectionHelpers.checkPrefixOperationAllowed`: after the arguments are evaluated and before
++/// the call is charged, so a call in a branch that is not taken does not fail the script.
++fn check_prefix_operation_allowed(ctx: &Context, method: &str) -> Result<(), EvalError> {
++    if ctx.height >= STARTS_ENDS_WITH_DISABLE_HEIGHT {
++        return Err(EvalError::Misc(format!(
++            "{method} is disabled since block height {STARTS_ENDS_WITH_DISABLE_HEIGHT}"
++        )));
++    }
++    Ok(())
++}
++
+ pub(crate) static STARTS_WITH_EVAL_FN: EvalFn = |_mc, _env, ctx, obj, args| {
+     let Value::Coll(coll) = obj else {
+         return Err(EvalError::UnexpectedValue(format!(
+             "endsWith: expected Coll, found {obj:?}"
+         )));
+     };
++    check_prefix_operation_allowed(ctx, "startsWith")?;
+     // Scala `startsWith_eval` charges `Zip_CostKind` = PerItemCost(10, 1, 10)
+     // over the receiver `xs.length` via `addSeqCost` (methods.scala ~1155).
+     // A flat 20 overcharged by 9 for n<=10 (JVM charges 10+1 = 11).
+@@ -418,6 +434,7 @@ pub(crate) static ENDS_WITH_EVAL_FN: EvalFn = |_mc, _env, ctx, obj, args| {
+             "endsWith: expected Coll, found {obj:?}"
+         )));
+     };
++    check_prefix_operation_allowed(ctx, "endsWith")?;
+     // Scala `endsWith_eval` charges `Zip_CostKind` = PerItemCost(10, 1, 10)
+     // over the receiver `xs.length` via `addSeqCost` (methods.scala ~1175).
+     // A flat 20 overcharged by 9 for n<=10 (JVM charges 10+1 = 11).
